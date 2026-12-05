@@ -31,25 +31,28 @@ static const ErrorInfo ERR_TABLE[] = {
 // 查找错误码对应错误信息
 /* 参数：int errcode，表示错误码 
  * 返回值：一个 ErrorInfo 结构体，包含错误码对应提示信息和进程返回码 */
-static const ErrorInfo *find_error_info(int errcode){
+static const ErrorInfo *find_error_info(uint32_t errcode){
     size_t i;
     for(i=0; i<((sizeof(ERR_TABLE)) / (sizeof(ErrorInfo))); i++){
         if(ERR_TABLE[i].errcode == errcode){
             return &ERR_TABLE[i];
         }
-        return NULL;
     }
+    return NULL;
 }
 
 
 // 函数声明
-static const ErrorInfo *find_error_info(int errcode);
+static const ErrorInfo *find_error_info(uint32_t errcode);
 BitInfo *BitInfo_init(void);
 void BitInfo_destroy(BitInfo *bitinfo_pointer);
 void value_read(BitInfo *bitinfo_pointer);
 void analyze_uint32(BitInfo *bitinfo_pointer);
 void print_binary(uint32_t *value);
 void analyze_set_bits(BitInfo *bitinfo_pointer);
+void analyze_zero_bits(BitInfo *bitinfo_pointer);
+void analyze_highest_bits(BitInfo *bitinfo_pointer);
+void analyze_lowest_bits(BitInfo *bitinfo_pointer);
 
 
 
@@ -83,7 +86,7 @@ void BitInfo_destroy(BitInfo *bitinfo_pointer){
  * 参数：BitInfo *bitinfo_pointer，指向欲修改的 BitInfo 结构体
  * 返回值：无 */
 void value_read(BitInfo *bitinfo_pointer){
-    scanf("%"PRIu32"", &bitinfo_pointer->value);
+    scanf("%"SCNu32"", &bitinfo_pointer->value);
     return;
 }
 
@@ -92,8 +95,10 @@ void value_read(BitInfo *bitinfo_pointer){
  * 参数：BitInfo *bitinfo_pointer，为指向欲打印的结构体的指针 
  * 返回值：无 */
 void analyze_uint32(BitInfo *bitinfo_pointer){
-    print_binary(&bitinfo_pointer->value);
-
+    analyze_set_bits(bitinfo_pointer);
+    analyze_zero_bits(bitinfo_pointer);
+    analyze_highest_bits(bitinfo_pointer);
+    analyze_lowest_bits(bitinfo_pointer);
 }
 
 /* 打印出二进制序列。
@@ -104,9 +109,9 @@ void print_binary(uint32_t *value){
     char condition;
     fprintf(stdout, "\n[Binary]\t");
     for(i=31; i>=0; i--){
-        condition = (*value & (1u << i))? '1':'0' ;
+        condition = (*value & (UINT32_C(1) << i))? '1':'0' ;
         fprintf(stdout, "%c", condition);
-        if(i % 8 == 0 & i != 0){
+        if(i % 8 == 0 && i != 0){
             printf(" ");
         }
     }
@@ -121,11 +126,11 @@ void analyze_set_bits(BitInfo *bitinfo_pointer){
     int i;
     int counter=0;
     for(i=31; i>=0; i--){
-        if(bitinfo_pointer->value & (1u << i)){
+        if(bitinfo_pointer->value & (UINT32_C(1) << i)){
             counter += 1;
         }
     }
-    fprintf(stdout, "[set_bits]\t%"PRIu32"\n", counter);
+    bitinfo_pointer->set_bits = counter;
     return;
 }
 
@@ -136,11 +141,11 @@ void analyze_zero_bits(BitInfo *bitinfo_pointer){
     int i;
     int counter=0;
     for(i=31; i>=0; i--){
-        if(!(bitinfo_pointer->value & (1u << i))){
+        if(!(bitinfo_pointer->value & (UINT32_C(1) << i))){
             counter += 1;
         }
     }
-    fprintf(stdout, "[zero_bits]\t%"PRIu32"\n", counter);
+    bitinfo_pointer->zero_bits = counter;
     return;
 }
 
@@ -150,8 +155,8 @@ void analyze_zero_bits(BitInfo *bitinfo_pointer){
 void analyze_highest_bits(BitInfo *bitinfo_pointer){
     int i;
     for(i=31; i>=0; i--){
-        if(bitinfo_pointer->value & (1u << i)){
-            fprintf(stdout, "[highest_bits]\t%"PRIu32"\n", i);
+        if(bitinfo_pointer->value & (UINT32_C(1) << i)){
+            bitinfo_pointer->highest_bit = i;
             break;
         }
     }
@@ -164,28 +169,44 @@ void analyze_highest_bits(BitInfo *bitinfo_pointer){
 void analyze_lowest_bits(BitInfo *bitinfo_pointer){
     int i;
     for(i=0; i<=31; i++){
-        if(bitinfo_pointer->value & (1u << i)){
-            fprintf(stdout, "[lowest_bits]\t%"PRIu32"\n", i);
+        if(bitinfo_pointer->value & (UINT32_C(1) << i)){
+            bitinfo_pointer->lowest_bit = i;
             break;
         }
     }
     return;
 }
 
+/* 打印 BitInfo 结构体 
+ * 参数：BitInfo *bitinfo_pointer，为指向欲打印的 BitInfo 结构体的指针 
+ * 返回值：无 */
+void print_BitInfo(BitInfo *bitinfo_pointer){
+    print_binary(&bitinfo_pointer->value);
+    printf("[set_bits]\t%"PRIu32"\n", bitinfo_pointer->set_bits);
+    printf("[zero_bits]\t%"PRIu32"\n", bitinfo_pointer->zero_bits);
+    if(bitinfo_pointer->set_bits){
+        printf("[highest_bit]\t%"PRIu32"\n", bitinfo_pointer->highest_bit);
+        printf("[lowest_bit]\t%"PRIu32"\n", bitinfo_pointer->lowest_bit);
+    }
+    else{
+        printf("[highest_bit]\tNo valid value.\n");
+        printf("[lowest_bit]\tNo valid value.\n");
+    }
+}
+
+
+
 int main(void){
     BitInfo *bitinfo_pointer;
     // 创建结构体
     bitinfo_pointer = BitInfo_init();
     if(bitinfo_pointer == NULL){
-        fprintf(stdout, "malloc fail.\n");
+        fprintf(stderr, "malloc fail.\n");
         return MALLOC_FAIL;
     }
     value_read(bitinfo_pointer);
     analyze_uint32(bitinfo_pointer);
-    analyze_set_bits(bitinfo_pointer);
-    analyze_zero_bits(bitinfo_pointer);
-    analyze_highest_bits(bitinfo_pointer);
-    analyze_lowest_bits(bitinfo_pointer);
+    print_BitInfo(bitinfo_pointer);
     BitInfo_destroy(bitinfo_pointer);
     return 0;
 }
